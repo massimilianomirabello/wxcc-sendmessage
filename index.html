@@ -1,86 +1,105 @@
 <style>
-  #workItemForm {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-width: 400px;
+  #workItemForm { display: flex; flex-direction: column; gap: 12px; max-width: 400px; }
+  #workItemForm label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+  #workItemForm input, #workItemForm select, #workItemForm textarea {
+    padding: 8px; font: inherit; box-sizing: border-box; width: 100%;
   }
-  #workItemForm label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-weight: 600;
-  }
-  #workItemForm input,
-  #workItemForm select,
-  #workItemForm textarea {
-    padding: 8px;
-    font: inherit;
-    box-sizing: border-box;
-    width: 100%;
-  }
-  #workItemForm textarea {
-    min-height: 100px;
-    resize: vertical;
-  }
-  #workItemForm button {
-    padding: 10px;
-    cursor: pointer;
-  }
+  #workItemForm textarea { min-height: 100px; resize: vertical; }
+  #workItemForm button { padding: 10px; cursor: pointer; }
+  #workItemForm button:disabled { opacity: .6; cursor: wait; }
+  #status { padding: 10px; border-radius: 4px; display: none; }
+  #status.ok    { display: block; background: #e6f4ea; color: #1e6b34; }
+  #status.error { display: block; background: #fdecea; color: #a32018; }
+  #status.info  { display: block; background: #eef2f7; color: #333; }
 </style>
 
-<form id="workItemForm">
-  <label>
-    Tipo
+<form id="workItemForm" novalidate>
+  <label>Tipo
     <select id="type" required>
       <option value="SMS">SMS</option>
       <option value="Email">Email</option>
     </select>
   </label>
 
-  <label>
-    Mittente
-    <input type="text" id="sender" placeholder="+393XXYYYYYY" required>
+  <label>Mittente
+    <input type="text" id="sender" placeholder="393203050994" required>
   </label>
 
-  <label>
-    Testo
-    <textarea id="text" placeholder="Testo" required></textarea>
+  <label>Testo
+    <textarea id="text" placeholder="Testo" maxlength="1000" required></textarea>
   </label>
 
-  <button type="submit">Invia</button>
+  <button type="submit" id="submitBtn">Invia</button>
+  <div id="status" role="status" aria-live="polite"></div>
 </form>
 
 <script>
+const WEBHOOK_URL = 'https://URL-DEL-TUO-WEBHOOK';
+
+const form = document.getElementById('workItemForm');
 const typeSel = document.getElementById('type');
 const senderInput = document.getElementById('sender');
+const textInput = document.getElementById('text');
+const btn = document.getElementById('submitBtn');
+const statusEl = document.getElementById('status');
+
+function showStatus(kind, msg) {
+  statusEl.className = kind;
+  statusEl.textContent = msg;
+}
 
 typeSel.addEventListener('change', () => {
-  senderInput.placeholder = typeSel.value === 'SMS'
-    ? '+393XXYYYYYY'
-    : 'nome@dominio.it';
+  senderInput.placeholder = typeSel.value === 'SMS' ? '393203050994' : 'nome@dominio.it';
 });
 
-document.getElementById('workItemForm').addEventListener('submit', async (e) => {
+function validate(type, sender, text) {
+  if (type === 'SMS' && !/^\d{8,15}$/.test(sender))
+    return 'Per SMS inserisci solo cifre con prefisso internazionale, senza "+" (es. 393203050994).';
+  if (type === 'Email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))
+    return 'Inserisci un indirizzo email valido.';
+  if (!text.trim())
+    return 'Il testo non può essere vuoto.';
+  return null;
+}
+
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
 
-  const payload = {
-    workItemData: {
-      Sender: senderInput.value.trim(),
-      Text: document.getElementById('text').value,
-      Type: typeSel.value
-    }
-  };
+  const type = typeSel.value;
+  const sender = senderInput.value.trim();
+  const text = textInput.value;
+
+  const error = validate(type, sender, text);
+  if (error) { showStatus('error', error); return; }
+
+  btn.disabled = true;
+  showStatus('info', 'Invio in corso…');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const res = await fetch('https://hooks.eu.webexconnect.io/events/O4PT6F6WL6', {
+    const res = await fetch(WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ workItemData: { Sender: sender, Text: text, Type: type } }),
+      signal: controller.signal
     });
-    console.log(res.status, await res.text());
+
+    if (res.ok) {
+      showStatus('ok', 'Richiesta inviata correttamente.');
+      form.reset();
+      senderInput.placeholder = '393203050994';
+    } else {
+      showStatus('error', `Il server ha risposto con un errore (${res.status}). Riprova più tardi.`);
+    }
   } catch (err) {
-    console.error('Errore:', err);
+    showStatus('error', err.name === 'AbortError'
+      ? 'Il server non ha risposto entro 15 secondi.'
+      : 'Impossibile contattare il server (rete o CORS).');
+  } finally {
+    clearTimeout(timer);
+    btn.disabled = false;
   }
 });
 </script>
