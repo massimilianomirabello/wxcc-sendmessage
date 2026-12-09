@@ -92,7 +92,7 @@ form.addEventListener('submit', async (e) => {
     });
 
     if (res.ok) {
-      showStatus('ok', 'Richiesta inviata correttamente.');
+      showStatus('ok', 'La richiesta è stata inviata correttamente e presa in carico dal sistema. Grazie.');
       form.reset();
       senderInput.placeholder = PLACEHOLDER_SMS;
     } else {
