@@ -22,7 +22,7 @@
   </label>
 
   <label>Mittente
-    <input type="text" id="sender" placeholder="393203050994" required>
+    <input type="text" id="sender" placeholder="+39XXXXXXXXX" required>
   </label>
 
   <label>Testo
@@ -34,7 +34,9 @@
 </form>
 
 <script>
-const WEBHOOK_URL = 'https://URL-DEL-TUO-WEBHOOK';
+const WEBHOOK_URL = 'https://hooks.eu.webexconnect.io/events/O4PT6F6WL6';
+const PLACEHOLDER_SMS = '+39XXXXXXXXX';
+const PLACEHOLDER_EMAIL = 'nome@dominio.it';
 
 const form = document.getElementById('workItemForm');
 const typeSel = document.getElementById('type');
@@ -49,12 +51,12 @@ function showStatus(kind, msg) {
 }
 
 typeSel.addEventListener('change', () => {
-  senderInput.placeholder = typeSel.value === 'SMS' ? '393203050994' : 'nome@dominio.it';
+  senderInput.placeholder = typeSel.value === 'SMS' ? PLACEHOLDER_SMS : PLACEHOLDER_EMAIL;
 });
 
 function validate(type, sender, text) {
-  if (type === 'SMS' && !/^\d{8,15}$/.test(sender))
-    return 'Per SMS inserisci solo cifre con prefisso internazionale, senza "+" (es. 393203050994).';
+  if (type === 'SMS' && !/^\+?\d{8,15}$/.test(sender))
+    return 'Per SMS inserisci il numero con eventuale prefisso internazionale (es. +393203050994).';
   if (type === 'Email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))
     return 'Inserisci un indirizzo email valido.';
   if (!text.trim())
@@ -66,7 +68,10 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
 
   const type = typeSel.value;
-  const sender = senderInput.value.trim();
+  // Rimuove eventuali spazi dentro il numero (es. "+39 320 305 0994")
+  const sender = type === 'SMS'
+    ? senderInput.value.replace(/\s+/g, '')
+    : senderInput.value.trim();
   const text = textInput.value;
 
   const error = validate(type, sender, text);
@@ -89,7 +94,7 @@ form.addEventListener('submit', async (e) => {
     if (res.ok) {
       showStatus('ok', 'Richiesta inviata correttamente.');
       form.reset();
-      senderInput.placeholder = '393203050994';
+      senderInput.placeholder = PLACEHOLDER_SMS;
     } else {
       showStatus('error', `Il server ha risposto con un errore (${res.status}). Riprova più tardi.`);
     }
