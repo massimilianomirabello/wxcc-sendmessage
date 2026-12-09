@@ -1,0 +1,86 @@
+<style>
+  #workItemForm {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 400px;
+  }
+  #workItemForm label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-weight: 600;
+  }
+  #workItemForm input,
+  #workItemForm select,
+  #workItemForm textarea {
+    padding: 8px;
+    font: inherit;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  #workItemForm textarea {
+    min-height: 100px;
+    resize: vertical;
+  }
+  #workItemForm button {
+    padding: 10px;
+    cursor: pointer;
+  }
+</style>
+
+<form id="workItemForm">
+  <label>
+    Tipo
+    <select id="type" required>
+      <option value="SMS">SMS</option>
+      <option value="Email">Email</option>
+    </select>
+  </label>
+
+  <label>
+    Mittente
+    <input type="text" id="sender" placeholder="+393XXYYYYYY" required>
+  </label>
+
+  <label>
+    Testo
+    <textarea id="text" placeholder="Testo" required></textarea>
+  </label>
+
+  <button type="submit">Invia</button>
+</form>
+
+<script>
+const typeSel = document.getElementById('type');
+const senderInput = document.getElementById('sender');
+
+typeSel.addEventListener('change', () => {
+  senderInput.placeholder = typeSel.value === 'SMS'
+    ? '+393XXYYYYYY'
+    : 'nome@dominio.it';
+});
+
+document.getElementById('workItemForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const payload = {
+    workItemData: {
+      Sender: senderInput.value.trim(),
+      Text: document.getElementById('text').value,
+      Type: typeSel.value
+    }
+  };
+
+  try {
+    const res = await fetch('https://hooks.eu.webexconnect.io/events/O4PT6F6WL6', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    console.log(res.status, await res.text());
+  } catch (err) {
+    console.error('Errore:', err);
+  }
+});
+</script>
